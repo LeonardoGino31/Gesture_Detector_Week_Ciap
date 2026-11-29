@@ -1,0 +1,21 @@
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+exclude = [
+    ".git",
+    ".venv",
+    "__pycache__",
+    "build",
+    "dist"
+]
+
+[tool.ruff.lint]
+select = [
+    "E",  # Errores de estilo
+    "F",  # Errores y variables no utilizadas
+    "I"   # Organización de imports
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
