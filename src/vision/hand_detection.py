@@ -8,6 +8,7 @@ from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
 from src.vision.camera import Camera
+from src.vision.drawing import FONT, GREEN, draw_landmarks
 
 MODEL_PATH = Path(__file__).resolve().parents[2] / "models" / "hand_landmarker.task"
 
@@ -89,9 +90,6 @@ class HandDetector:
 
 
 if __name__ == "__main__":
-    font = cv2.FONT_HERSHEY_SIMPLEX
-    green = (0, 255, 0)
-
     detector = HandDetector()
     camera = Camera()
     try:
@@ -108,10 +106,11 @@ if __name__ == "__main__":
             if hand is None:
                 label = "Sin mano"
             else:
+                draw_landmarks(frame, hand.landmarks, show_ids=True)
                 label = f"Mano: {hand.handedness} ({hand.score:.2f})"
 
-            cv2.putText(frame, label, (10, 30), font, 0.8, green, 2)
-            cv2.putText(frame, f"FPS: {fps:.0f}", (10, 60), font, 0.8, green, 2)
+            cv2.putText(frame, label, (10, 30), FONT, 0.8, GREEN, 2)
+            cv2.putText(frame, f"FPS: {fps:.0f}", (10, 60), FONT, 0.8, GREEN, 2)
             cv2.imshow("Hand Detection", frame)
 
             if cv2.waitKey(1) & 0xFF == ord("q"):
