@@ -35,7 +35,7 @@ def extract_landmarks(hand):
     if not np.all(np.isfinite(array)):
         return None
 
-    return array   
+    return array
 
 
 if __name__ == "__main__":
