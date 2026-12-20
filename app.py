@@ -37,6 +37,8 @@ GESTURE_NAMES = {
 
 HELP_TEXT = "ESPACIO: iniciar / pausar   |   Q: salir"
 
+WINDOW_NAME = "SignaVision"
+
 
 def parse_args():
     parser = argparse.ArgumentParser(description="SignaVision en tiempo real")
@@ -79,14 +81,30 @@ def draw_help(frame):
 def main():
     args = parse_args()
 
+    # Modelo de gestos: falta el archivo, o está dañado / es de otra versión
     try:
         predictor = GesturePredictor(threshold=args.threshold)
     except FileNotFoundError:
         print("No encuentro models/gesture_model.joblib. Pidele el modelo a Frank.")
         return
+    except Exception as error:
+        print(
+            "No se pudo cargar el modelo de gestos (archivo danado o version "
+            f"distinta de scikit-learn): {error}"
+        )
+        return
+
+    # Modelo de MediaPipe
+    try:
+        detector = HandDetector()
+    except FileNotFoundError:
+        print("No encuentro models/hand_landmarker.task. Descargalo de nuevo.")
+        return
+    except Exception as error:
+        print(f"No se pudo iniciar el detector de manos: {error}")
+        return
 
     camera = Camera(args.camera)
-    detector = HandDetector()
     history = deque(maxlen=args.smooth)
     prev_time = time.monotonic()
     detecting = False  # empieza en pausa: ESPACIO para iniciar
@@ -107,7 +125,10 @@ def main():
                     history.append(None)
                 else:
                     draw_landmarks(frame, hand.landmarks)
-                    label, confidence = predictor.predict(landmarks)
+                    try:
+                        label, confidence = predictor.predict(landmarks)
+                    except ValueError:
+                        label, confidence = None, None  # datos invalidos: se ignora
                     history.append(label)
 
                 current = smoothed_label(history)
@@ -124,7 +145,7 @@ def main():
 
             draw_panel(frame, text, color, confidence, fps)
             draw_help(frame)
-            cv2.imshow("SignaVision", frame)
+            cv2.imshow(WINDOW_NAME, frame)
 
             key = cv2.waitKey(1) & 0xFF
             if key == ord("q"):
@@ -132,12 +153,17 @@ def main():
             if key == ord(" "):
                 detecting = not detecting
                 history.clear()  # que no aparezca el gesto de antes de pausar
+            # Cerrar con la X de la ventana
+            if cv2.getWindowProperty(WINDOW_NAME, cv2.WND_PROP_VISIBLE) < 1:
+                break
     except CameraNotAvailableError:
         print("No se pudo abrir la camara. Cierra Zoom/Teams o prueba --camera 1.")
     except FrameReadError:
-        print("La camara se desconecto.")
+        print("La camara se desconecto. Revisa la conexion y vuelve a abrir la app.")
     except KeyboardInterrupt:
         pass
+    except Exception as error:
+        print(f"Error inesperado: {error}")
     finally:
         camera.release()
         detector.close()
