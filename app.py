@@ -35,6 +35,8 @@ GESTURE_NAMES = {
     "ok": "OK",
 }
 
+HELP_TEXT = "ESPACIO: iniciar / pausar   |   Q: salir"
+
 
 def parse_args():
     parser = argparse.ArgumentParser(description="SignaVision en tiempo real")
@@ -67,6 +69,13 @@ def draw_panel(frame, text, color, confidence, fps):
     )
 
 
+def draw_help(frame):
+    """Barra inferior con los controles."""
+    height, width = frame.shape[:2]
+    cv2.rectangle(frame, (0, height - 30), (width, height), BLACK, -1)
+    cv2.putText(frame, HELP_TEXT, (10, height - 10), FONT, 0.55, WHITE, 1)
+
+
 def main():
     args = parse_args()
 
@@ -80,38 +89,49 @@ def main():
     detector = HandDetector()
     history = deque(maxlen=args.smooth)
     prev_time = time.monotonic()
+    detecting = False  # empieza en pausa: ESPACIO para iniciar
 
     try:
         camera.open()
         while True:
             frame = camera.read()
-            hand = detector.detect_hand(frame)
-            landmarks = extract_landmarks(hand)
-
             confidence = None
-            if landmarks is None:
-                history.append(None)
-            else:
-                draw_landmarks(frame, hand.landmarks)
-                label, confidence = predictor.predict(landmarks)
-                history.append(label)
 
-            current = smoothed_label(history)
-            if landmarks is None:
-                text, color = "Muestra tu mano", WHITE
-            elif current is None:
-                text, color = "Gesto no reconocido", YELLOW
+            if not detecting:
+                text, color = "En pausa", WHITE
             else:
-                text, color = GESTURE_NAMES[current], GREEN
+                hand = detector.detect_hand(frame)
+                landmarks = extract_landmarks(hand)
+
+                if landmarks is None:
+                    history.append(None)
+                else:
+                    draw_landmarks(frame, hand.landmarks)
+                    label, confidence = predictor.predict(landmarks)
+                    history.append(label)
+
+                current = smoothed_label(history)
+                if landmarks is None:
+                    text, color = "Muestra tu mano", WHITE
+                elif current is None:
+                    text, color = "Gesto no reconocido", YELLOW
+                else:
+                    text, color = GESTURE_NAMES[current], GREEN
 
             now = time.monotonic()
             fps = 1 / (now - prev_time) if now > prev_time else 0
             prev_time = now
 
             draw_panel(frame, text, color, confidence, fps)
+            draw_help(frame)
             cv2.imshow("SignaVision", frame)
-            if cv2.waitKey(1) & 0xFF == ord("q"):
+
+            key = cv2.waitKey(1) & 0xFF
+            if key == ord("q"):
                 break
+            if key == ord(" "):
+                detecting = not detecting
+                history.clear()  # que no aparezca el gesto de antes de pausar
     except CameraNotAvailableError:
         print("No se pudo abrir la camara. Cierra Zoom/Teams o prueba --camera 1.")
     except FrameReadError:
