@@ -1,0 +1,60 @@
+{
+  "model": "knn",
+  "selection_criterion": "leave_one_person_out_f1",
+  "labels": [
+    "fist",
+    "ok",
+    "palm",
+    "peace",
+    "thumbs_up"
+  ],
+  "input_dim": 63,
+  "people": [
+    "frank",
+    "gino"
+  ],
+  "samples": {
+    "train": 1810,
+    "val": 388,
+    "test": 388,
+    "left": 847
+  },
+  "rejection": {
+    "neighbors": 5,
+    "percentile": 99,
+    "threshold": 3.2402,
+    "accepted_share": {
+      "test": 0.9871,
+      "left": 0.8536
+    }
+  },
+  "metrics": [
+    {
+      "model": "knn",
+      "val_accuracy": 0.9948,
+      "val_f1_macro": 0.9946,
+      "test_accuracy": 0.9871,
+      "test_f1_macro": 0.9866,
+      "left_hand_f1_macro": 0.9645,
+      "leave_one_person_out_f1": 0.9528
+    },
+    {
+      "model": "random_forest",
+      "val_accuracy": 0.9974,
+      "val_f1_macro": 0.9975,
+      "test_accuracy": 0.9923,
+      "test_f1_macro": 0.9918,
+      "left_hand_f1_macro": 0.9646,
+      "leave_one_person_out_f1": 0.9334
+    },
+    {
+      "model": "svm",
+      "val_accuracy": 1.0,
+      "val_f1_macro": 1.0,
+      "test_accuracy": 0.9948,
+      "test_f1_macro": 0.9946,
+      "left_hand_f1_macro": 0.9578,
+      "leave_one_person_out_f1": 0.931
+    }
+  ]
+}
