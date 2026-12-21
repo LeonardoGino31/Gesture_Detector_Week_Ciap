@@ -3,6 +3,7 @@
 Uso (desde la raíz del repo, con el .venv activo):
     python app.py
     python app.py --threshold 0.7 --camera 1
+    python app.py --profile          # mide el tiempo de cada etapa (CV-11)
 
 Flujo: Camera -> HandDetector -> extract_landmarks -> GesturePredictor
 (que normaliza con normalize_landmarks, el contrato ML <-> CV).
@@ -49,7 +50,67 @@ def parse_args():
     parser.add_argument(
         "--smooth", type=int, default=7, help="Fotogramas para suavizar la etiqueta"
     )
+    parser.add_argument(
+        "--reject-scale",
+        type=float,
+        default=1.25,
+        help="Margen del rechazo por distancia; mas alto acepta mas, 0 lo apaga",
+    )
+    parser.add_argument(
+        "--profile",
+        action="store_true",
+        help="Imprime cuanto tarda cada etapa (camara, MediaPipe, modelo, dibujo)",
+    )
     return parser.parse_args()
+
+
+class StageTimer:
+    """Mide el tiempo medio de cada etapa del bucle (para CV-11).
+
+    Solo cuenta los fotogramas con la detección activa: los de pausa se descartan.
+    """
+
+    def __init__(self, enabled, report_every=150):
+        self.enabled = enabled
+        self.report_every = report_every
+        self.totals = {}
+        self.frames = 0
+        self._frame = {}
+        self._start = None
+
+    def start(self):
+        if self.enabled:
+            self._frame = {}
+            self._start = time.perf_counter()
+
+    def mark(self, stage):
+        if not self.enabled:
+            return
+        now = time.perf_counter()
+        self._frame[stage] = self._frame.get(stage, 0.0) + (now - self._start)
+        self._start = now
+
+    def end_frame(self):
+        if not self.enabled:
+            return
+        for stage, seconds in self._frame.items():
+            self.totals[stage] = self.totals.get(stage, 0.0) + seconds
+        self.frames += 1
+        if self.frames % self.report_every == 0:
+            self.report()
+
+    def report(self):
+        if not self.enabled or not self.frames:
+            return
+        parts = [
+            f"{k}: {v / self.frames * 1000:.1f} ms" for k, v in self.totals.items()
+        ]
+        total = sum(self.totals.values()) / self.frames * 1000
+        fps = 1000 / total if total else 0
+        print(
+            f"[{self.frames} frames] " + " | ".join(parts) + f" | total: {total:.1f} ms"
+        )
+        print(f"    FPS maximo por procesamiento: {fps:.0f}")
 
 
 def smoothed_label(history):
@@ -83,7 +144,9 @@ def main():
 
     # Modelo de gestos: falta el archivo, o está dañado / es de otra versión
     try:
-        predictor = GesturePredictor(threshold=args.threshold)
+        predictor = GesturePredictor(
+            threshold=args.threshold, reject_scale=args.reject_scale or None
+        )
     except FileNotFoundError:
         print("No encuentro models/gesture_model.joblib. Pidele el modelo a Frank.")
         return
@@ -108,11 +171,14 @@ def main():
     history = deque(maxlen=args.smooth)
     prev_time = time.monotonic()
     detecting = False  # empieza en pausa: ESPACIO para iniciar
+    timer = StageTimer(args.profile)
 
     try:
         camera.open()
         while True:
+            timer.start()
             frame = camera.read()
+            timer.mark("camara")
             confidence = None
 
             if not detecting:
@@ -120,6 +186,7 @@ def main():
             else:
                 hand = detector.detect_hand(frame)
                 landmarks = extract_landmarks(hand)
+                timer.mark("mediapipe")
 
                 if landmarks is None:
                     history.append(None)
@@ -130,6 +197,7 @@ def main():
                     except ValueError:
                         label, confidence = None, None  # datos invalidos: se ignora
                     history.append(label)
+                timer.mark("modelo")
 
                 current = smoothed_label(history)
                 if landmarks is None:
@@ -146,8 +214,10 @@ def main():
             draw_panel(frame, text, color, confidence, fps)
             draw_help(frame)
             cv2.imshow(WINDOW_NAME, frame)
-
             key = cv2.waitKey(1) & 0xFF
+            timer.mark("dibujo")
+            if detecting:
+                timer.end_frame()
             if key == ord("q"):
                 break
             if key == ord(" "):
@@ -165,6 +235,7 @@ def main():
     except Exception as error:
         print(f"Error inesperado: {error}")
     finally:
+        timer.report()
         camera.release()
         detector.close()
         cv2.destroyAllWindows()
