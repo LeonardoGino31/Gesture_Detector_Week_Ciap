@@ -43,14 +43,15 @@ Si PowerShell bloquea la activación: `Set-ExecutionPolicy -Scope CurrentUser -E
 ```powershell
 python app.py
 python app.py --threshold 0.8 --camera 1
+python app.py --profile
 ```
 
-`ESPACIO` inicia o pausa la detección, `Q` sale. En pantalla se ve el gesto, la confianza y los FPS.
+`ESPACIO` inicia o pausa la detección, `Q` sale. En pantalla se ve el gesto, la confianza y los FPS. Con `--profile` la consola muestra cuánto tarda cada etapa; con `--width 640 --height 480` se fija la resolución de la cámara.
 
 ### Grabar más datos
 
 ```powershell
-python -m src.ml.collect_data --person nombre --output data/raw/gestos_nombre.csv
+python -m src.ml.collect_data --person persona3 --output data/raw/gestos_persona3.csv
 ```
 
 Teclas `1`–`5` eligen el gesto, `r` graba o pausa, `q` sale. Formato del CSV: [`docs/dataset.md`](docs/dataset.md).
@@ -74,7 +75,7 @@ python -m ruff format .
 
 ## Resultados
 
-Dataset: 3.433 muestras de 2 personas (Frank 1.955, Gino 1.478), con los 5 gestos balanceados. Detalle en `notebooks/eda.ipynb`.
+Dataset: 3.433 muestras de 2 personas (1.955 y 1.478), con los 5 gestos balanceados. Detalle en `notebooks/eda.ipynb`.
 
 | Modelo | F1 test | F1 mano izquierda | F1 con una persona nueva |
 |---|---|---|---|
@@ -98,16 +99,28 @@ La confianza del modelo casi nunca baja ante una pose que no es ninguno de los 5
 
 Las poses raras se simularon combinando dedos de `fist` y `palm` (solo índice, índice y meñique, pulgar y meñique, tres dedos, etc.). El umbral de confianza por defecto es 0,8.
 
+## Rendimiento
+
+| Etapa | Tiempo por fotograma |
+|---|---|
+| Cámara (webcam a 30 FPS) | Espera hasta el siguiente fotograma: uno cada 33 ms |
+| MediaPipe | ~11 ms |
+| Modelo de gestos con rechazo | ~1,9 ms (antes 2,8 ms) |
+| Espejo y dibujo | < 1 ms |
+
+La app va al ritmo de la webcam: el procesamiento completo tarda unos 16 ms, menos que los 33 ms entre fotogramas. En una prueba de 18.000 fotogramas (10 minutos a 30 FPS) el tiempo y la memoria se mantuvieron estables. Detalle y cómo repetir la medición: [`docs/rendimiento.md`](docs/rendimiento.md).
+
 ## Estructura
 
 ```
 .github/workflows/quality.yml   CI: Ruff en cada push y PR a main
 app.py                          aplicación en tiempo real
-data/raw/                       un CSV por persona
-docs/                           gestos y formato del dataset
+data/raw/                       un CSV por persona (ids anónimos)
+docs/                           gestos, formato del dataset e informe de rendimiento
 models/                         hand_landmarker.task, gesture_model.joblib, gesture_rejector.joblib
 notebooks/eda.ipynb             análisis exploratorio
 reports/                        métricas y matrices de confusión
+scripts/benchmark.py            medición de rendimiento sin webcam
 src/vision/                     camera, hand_detection, feature_extraction, drawing
 src/ml/                         preprocessing, features, collect_data, training, prediction
 tests/                          pruebas con pytest
@@ -120,9 +133,6 @@ tests/                          pruebas con pytest
 - Los gestos que más se confunden son `fist` con `thumbs_up` (según cuánto sobresalga el pulgar) y `ok` con `fist` o `palm`.
 - El rechazo por distancia puede descartar gestos válidos de personas muy distintas a las del dataset. Si pasa, sube `reject_scale` o graba a esa persona.
 
-## Equipo
+## Autores
 
-| Integrante | Parte | Issues |
-|---|---|---|
-| Frank ([@Frannk777](https://github.com/Frannk777)) | Machine Learning y datos | ML-01 a ML-12 |
-| Gino ([@LeonardoGino31](https://github.com/LeonardoGino31)) | Computer Vision e integración | CV-01 a CV-12 |
+Proyecto de la Semana CIAP, ESPOL: [@Frannk777](https://github.com/Frannk777) y [@LeonardoGino31](https://github.com/LeonardoGino31).
