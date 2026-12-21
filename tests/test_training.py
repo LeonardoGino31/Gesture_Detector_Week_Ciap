@@ -48,7 +48,7 @@ def test_run_exports_model_and_reports(trained):
     tmp, model_path, info = trained
     assert model_path.exists()
     assert (tmp / "reports" / "model_comparison.csv").exists()
-    assert info["feature_dim"] == FEATURE_DIM
+    assert info["input_dim"] == FEATURE_DIM
     assert sorted(info["labels"]) == sorted(GESTURES)
 
 
@@ -61,3 +61,33 @@ def test_predictor_recognizes_gesture(trained):
     label, confidence = GesturePredictor(model_path, threshold=0.0).predict(landmarks)
     assert label == sample["label"]
     assert 0.0 <= confidence <= 1.0
+
+
+def test_run_exports_rejector(trained):
+    tmp, model_path, info = trained
+    assert (model_path.parent / "gesture_rejector.joblib").exists()
+    assert info["rejection"]["threshold"] > 0
+
+
+def test_predictor_rejects_pose_far_from_training(trained):
+    _, model_path, _ = trained
+    predictor = GesturePredictor(model_path, threshold=0.0)
+    weird = np.zeros((21, 3), dtype=np.float32)
+    weird[:, 0] = np.linspace(0, 1, 21)  # todos los puntos en una línea
+    weird[9] = [0.2, 0.9, 0.0]
+    label, _ = predictor.predict(weird)
+    assert label is None
+    assert predictor.last_distance > 0
+
+
+def test_predictor_works_without_rejector(trained, tmp_path):
+    import shutil
+
+    _, model_path, _ = trained
+    copy = tmp_path / "gesture_model.joblib"
+    shutil.copy(model_path, copy)
+    predictor = GesturePredictor(copy, threshold=0.0)
+    assert predictor.rejector is None
+    df = pd.read_csv(model_path.parent / "gestos.csv")
+    landmarks = df[RAW_COLUMNS].to_numpy(dtype=np.float32)[0].reshape(21, 3)
+    assert predictor.predict(landmarks)[0] in GESTURES
