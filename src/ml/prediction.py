@@ -52,32 +52,47 @@ class GesturePredictor:
     def _features(self, landmarks):
         return normalize_landmarks(landmarks).reshape(1, -1)
 
+    def _transform(self, landmarks):
+        """Normaliza y pasa la mano por todo el Pipeline menos el clasificador."""
+        return self.model[:-1].transform(self._features(landmarks))
+
+    def _distance(self, transformed):
+        dist, _ = self.rejector["nn"].kneighbors(transformed)
+        return float(dist.mean())
+
+    def _is_known(self, transformed):
+        if self.rejector is None or self.reject_scale is None:
+            self.last_distance = None
+            return True
+        self.last_distance = self._distance(transformed)
+        return self.last_distance <= self.rejector["threshold"] * self.reject_scale
+
     def distance(self, landmarks):
         """Distancia de la mano a los ejemplos de entrenamiento (None sin rechazo)."""
         if self.rejector is None:
             return None
-        transformed = self.model[:-1].transform(self._features(landmarks))
-        dist, _ = self.rejector["nn"].kneighbors(transformed)
-        return float(dist.mean())
+        return self._distance(self._transform(landmarks))
 
     def is_known_pose(self, landmarks):
         """False si la mano no se parece a ninguno de los gestos entrenados."""
-        self.last_distance = self.distance(landmarks)
-        if self.last_distance is None or self.reject_scale is None:
-            return True
-        return self.last_distance <= self.rejector["threshold"] * self.reject_scale
+        return self._is_known(self._transform(landmarks))
 
     def predict_proba(self, landmarks):
         """Probabilidad de cada gesto, como dict {etiqueta: prob}."""
-        probs = self.model.predict_proba(self._features(landmarks))[0]
+        probs = self.model[-1].predict_proba(self._transform(landmarks))[0]
         return dict(zip(self.labels, probs.tolist()))
 
     def predict(self, landmarks):
-        """Devuelve (etiqueta, confianza). Etiqueta None si se rechaza."""
-        probs = self.predict_proba(landmarks)
-        label = max(probs, key=probs.get)
-        confidence = probs[label]
-        if confidence < self.threshold or not self.is_known_pose(landmarks):
+        """Devuelve (etiqueta, confianza). Etiqueta None si se rechaza.
+
+        Las características se calculan una sola vez y se usan tanto para el
+        clasificador como para el rechazo por distancia (CV-11).
+        """
+        transformed = self._transform(landmarks)
+        probs = self.model[-1].predict_proba(transformed)[0]
+        best = int(np.argmax(probs))
+        label, confidence = self.labels[best], float(probs[best])
+        if confidence < self.threshold or not self._is_known(transformed):
             return None, confidence
         return label, confidence
 
