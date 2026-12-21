@@ -12,9 +12,14 @@ class FrameReadError(Exception):
 
 
 class Camera:
-    def __init__(self, indice=0, mirror=True):
+    def __init__(self, indice=0, mirror=True, width=None, height=None):
         self.indice = indice
         self.mirror = mirror  # efecto espejo; debe coincidir con el del dataset
+        # Resolución pedida a la webcam. None deja la de la cámara, que es con la
+        # que se grabó el dataset: cambiar la proporción (4:3 o 16:9) cambia
+        # los landmarks normalizados.
+        self.width = width
+        self.height = height
         self.cap = None  # se asigna en open()
 
     def open(self):
@@ -31,6 +36,11 @@ class Camera:
                 "Camera is not available. "
                 "Please check if the camera is connected and try again."
             )
+
+        if self.width is not None:
+            self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+        if self.height is not None:
+            self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
 
     def read(self):
         if self.cap is None:

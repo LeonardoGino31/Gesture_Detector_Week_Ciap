@@ -2,7 +2,7 @@
 
 Uso (desde la raíz del repo):
     python -m src.ml.training                      # todos los CSV de data/raw/
-    python -m src.ml.training --data data/raw/gestos.csv data/raw/gestos_gino.csv
+    python -m src.ml.training --data data/raw/gestos_persona1.csv
 
 Qué hace:
 1. ML-06: carga los CSV, quita duplicados y separa train/val/test estratificado

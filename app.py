@@ -4,6 +4,7 @@ Uso (desde la raíz del repo, con el .venv activo):
     python app.py
     python app.py --threshold 0.7 --camera 1
     python app.py --profile          # mide el tiempo de cada etapa (CV-11)
+    python app.py --width 640 --height 480   # fija la resolución de la cámara
 
 Flujo: Camera -> HandDetector -> extract_landmarks -> GesturePredictor
 (que normaliza con normalize_landmarks, el contrato ML <-> CV).
@@ -55,6 +56,12 @@ def parse_args():
         type=float,
         default=1.25,
         help="Margen del rechazo por distancia; mas alto acepta mas, 0 lo apaga",
+    )
+    parser.add_argument(
+        "--width", type=int, default=None, help="Ancho de la camara (opcional)"
+    )
+    parser.add_argument(
+        "--height", type=int, default=None, help="Alto de la camara (opcional)"
     )
     parser.add_argument(
         "--profile",
@@ -148,7 +155,10 @@ def main():
             threshold=args.threshold, reject_scale=args.reject_scale or None
         )
     except FileNotFoundError:
-        print("No encuentro models/gesture_model.joblib. Pidele el modelo a Frank.")
+        print(
+            "No encuentro models/gesture_model.joblib. "
+            "Entrénalo con: python -m src.ml.training"
+        )
         return
     except Exception as error:
         print(
@@ -167,7 +177,7 @@ def main():
         print(f"No se pudo iniciar el detector de manos: {error}")
         return
 
-    camera = Camera(args.camera)
+    camera = Camera(args.camera, width=args.width, height=args.height)
     history = deque(maxlen=args.smooth)
     prev_time = time.monotonic()
     detecting = False  # empieza en pausa: ESPACIO para iniciar
@@ -175,6 +185,10 @@ def main():
 
     try:
         camera.open()
+        if args.profile:
+            width = int(camera.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+            height = int(camera.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            print(f"Resolucion de la camara: {width}x{height}")
         while True:
             timer.start()
             frame = camera.read()

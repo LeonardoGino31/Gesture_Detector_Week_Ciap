@@ -1,14 +1,14 @@
 """Recolección del dataset de gestos (ML-03).
 
 Uso (desde la raíz del repo, con el .venv activo):
-    python -m src.ml.collect_data --person frank
+    python -m src.ml.collect_data --person persona1
 
 Controles:
     1-5   elegir gesto (fist, palm, thumbs_up, peace, ok)
     r     empezar / pausar la grabación del gesto elegido
     q     salir
 
-Usa Camera, HandDetector y extract_landmarks de Gino tal cual: Camera ya aplica
+Usa Camera, HandDetector y extract_landmarks tal cual: Camera ya aplica
 el flip y HandDetector ya corrige el handedness, así que aquí NO se voltea nada.
 """
 
