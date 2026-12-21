@@ -6,14 +6,14 @@ Hay un CSV por persona en `data/raw/`, en UTF-8, con una fila por muestra. Los g
 
 | Archivo | Persona | Muestras | Mano derecha | Mano izquierda |
 |---|---|---|---|---|
-| `data/raw/gestos.csv` | `frank` | 1.955 | 1.308 | 647 |
-| `data/raw/gestos_gino.csv` | `gino` | 1.478 | 1.278 | 200 |
+| `data/raw/gestos_persona1.csv` | `persona1` | 1.955 | 1.308 | 647 |
+| `data/raw/gestos_persona2.csv` | `persona2` | 1.478 | 1.278 | 200 |
 | **Total** | | **3.433** | **2.586** | **847** |
 
 `training.py` y `notebooks/eda.ipynb` leen todos los CSV de `data/raw/`. Para sumar a una persona nueva, basta con grabarla en su propio archivo:
 
 ```powershell
-python -m src.ml.collect_data --person nombre --output data/raw/gestos_nombre.csv
+python -m src.ml.collect_data --person persona3 --output data/raw/gestos_persona3.csv
 ```
 
 ## Columnas (66)
@@ -21,7 +21,7 @@ python -m src.ml.collect_data --person nombre --output data/raw/gestos_nombre.cs
 | Columna | Tipo | Descripción |
 |---|---|---|
 | `label` | texto | Una de `fist`, `palm`, `thumbs_up`, `peace`, `ok` |
-| `person` | texto | Id de quien grabó (`frank`, `gino`). Sirve para dividir por participante |
+| `person` | texto | Id anónimo de quien grabó (`persona1`, `persona2`). Sirve para dividir por participante |
 | `handedness` | texto | `Right` o `Left`: la mano real, ya corregida por `HandDetector` |
 | `x0, y0, z0, …, x20, y20, z20` | float | Los 21 landmarks **crudos** de MediaPipe, en su orden oficial |
 
@@ -38,5 +38,5 @@ Se guardan las coordenadas **crudas, sin normalizar**. Así se puede cambiar la 
 
 ## Limpieza aplicada
 
-- Durante la grabación de Frank, 172 muestras de `thumbs_up` quedaron con la etiqueta `palm`. Se reetiquetaron por geometría: cociente muñeca→medio / muñeca→nudillo < 1,3 y la punta del pulgar por encima de su base (`y4 < y2`), sin filas dudosas.
+- Durante la grabación de la persona 1, 172 muestras de `thumbs_up` quedaron con la etiqueta `palm`. Se reetiquetaron por geometría: cociente muñeca→medio / muñeca→nudillo < 1,3 y la punta del pulgar por encima de su base (`y4 < y2`), sin filas dudosas.
 - 0 valores faltantes y 0 duplicados exactos en los dos archivos.
