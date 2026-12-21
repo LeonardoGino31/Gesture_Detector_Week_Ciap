@@ -116,7 +116,7 @@ La app va al ritmo de la webcam: el procesamiento completo tarda unos 16 ms, men
 .github/workflows/quality.yml   CI: Ruff en cada push y PR a main
 app.py                          aplicación en tiempo real
 data/raw/                       un CSV por persona (ids anónimos)
-docs/                           gestos, formato del dataset e informe de rendimiento
+docs/                           gestos, dataset, rendimiento y pruebas de la demo
 models/                         hand_landmarker.task, gesture_model.joblib, gesture_rejector.joblib
 notebooks/eda.ipynb             análisis exploratorio
 reports/                        métricas y matrices de confusión
